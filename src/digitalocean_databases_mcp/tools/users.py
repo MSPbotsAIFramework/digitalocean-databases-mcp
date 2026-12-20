@@ -9,7 +9,7 @@ from digitalocean_databases_mcp.tools._common import ClientFactory, run_tool, st
 
 
 def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(meta={"category": "users", "tags": ["digitalocean", "users"]}, annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True))
     async def do_list_users(cluster_id: str) -> str:
         """List database users for one cluster. Passwords are never included.
 
@@ -22,7 +22,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
 
         return await run_tool(client_factory, call, "do_list_users", {"cluster_id": cluster_id})
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False, idempotentHint=False))
+    @mcp.tool(meta={"category": "users", "tags": ["digitalocean", "users"]}, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False))
     async def do_add_user(cluster_id: str, username: str, mysql_auth_plugin: str | None = None) -> str:
         """Create a new database user on a cluster.
 
@@ -42,7 +42,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
                                {"cluster_id": cluster_id, "username": username,
                                 "mysql_auth_plugin": mysql_auth_plugin})
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, idempotentHint=True))
+    @mcp.tool(meta={"category": "users", "tags": ["digitalocean", "users"]}, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True))
     async def do_remove_user(cluster_id: str, username: str) -> str:
         """Permanently delete one database user. Cannot be undone.
 

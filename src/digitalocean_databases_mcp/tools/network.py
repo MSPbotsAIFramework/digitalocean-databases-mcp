@@ -7,7 +7,7 @@ from digitalocean_databases_mcp.tools._common import ClientFactory, run_tool
 
 
 def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(meta={"category": "network", "tags": ["digitalocean", "network"]}, annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True))
     async def do_list_connection_pools(cluster_id: str) -> str:
         """List PgBouncer connection pools for a cluster. Empty on non-PostgreSQL engines.
 
@@ -20,7 +20,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
 
         return await run_tool(client_factory, call, "do_list_connection_pools", {"cluster_id": cluster_id})
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(meta={"category": "network", "tags": ["digitalocean", "network"]}, annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True))
     async def do_list_firewall_rules(cluster_id: str) -> str:
         """List a cluster's firewall trusted-sources rules.
 
@@ -33,7 +33,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
 
         return await run_tool(client_factory, call, "do_list_firewall_rules", {"cluster_id": cluster_id})
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, idempotentHint=True))
+    @mcp.tool(meta={"category": "network", "tags": ["digitalocean", "network"]}, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True))
     async def do_update_firewall_rules(cluster_id: str, rules: list[dict[str, str]]) -> str:
         """Replace a cluster's entire firewall trusted-sources list.
 

@@ -7,7 +7,7 @@ from digitalocean_databases_mcp.tools._common import ClientFactory, run_tool
 
 
 def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(meta={"category": "databases", "tags": ["digitalocean", "databases"]}, annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True))
     async def do_list_databases(cluster_id: str) -> str:
         """List the logical databases inside one cluster.
 
@@ -20,7 +20,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
 
         return await run_tool(client_factory, call, "do_list_databases", {"cluster_id": cluster_id})
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False, idempotentHint=False))
+    @mcp.tool(meta={"category": "databases", "tags": ["digitalocean", "databases"]}, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False))
     async def do_add_database(cluster_id: str, db_name: str) -> str:
         """Create a new logical database inside a cluster.
 
@@ -34,7 +34,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         return await run_tool(client_factory, call, "do_add_database",
                                {"cluster_id": cluster_id, "db_name": db_name})
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, idempotentHint=True))
+    @mcp.tool(meta={"category": "databases", "tags": ["digitalocean", "databases"]}, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True))
     async def do_remove_database(cluster_id: str, db_name: str) -> str:
         """Permanently delete one logical database and its data. Cannot be undone.
 

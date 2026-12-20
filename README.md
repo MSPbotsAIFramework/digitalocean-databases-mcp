@@ -91,7 +91,7 @@ model" below).
 
 ## Tools
 
-18 tools, prefix `do_`, mapped onto DigitalOcean's public Databases REST API
+22 tools, prefix `do_`, mapped onto DigitalOcean's public Databases REST API
 (`https://api.digitalocean.com/v2/databases/...`).
 
 | Tool | Semantics | What it does |
@@ -111,6 +111,10 @@ model" below).
 | `do_list_connection_pools(cluster_id)` | read-only | List PgBouncer connection pools (PostgreSQL only) |
 | `do_list_firewall_rules(cluster_id)` | read-only | List firewall trusted-sources |
 | `do_update_firewall_rules(cluster_id, rules)` | **destructive** (full replace) | Replace the entire firewall trusted-sources list |
+| `do_get_database(cluster_id, resource_name)` | read-only | Lookup by name. No passwords or connections. |
+| `do_get_user(cluster_id, resource_name)` | read-only | Lookup by name. No passwords or connections. |
+| `do_get_connection_pool(cluster_id, resource_name)` | read-only | Lookup by name. No passwords or connections. |
+| `do_get_replica(cluster_id, resource_name)` | read-only | Lookup by name. No passwords or connections. |
 | `do_list_backups(cluster_id)` | read-only | List backups (PostgreSQL/MySQL only) |
 | `do_get_cluster_config(cluster_id)` | read-only | Engine-specific config |
 | `do_list_replicas(cluster_id)` | read-only | List read-only replicas |

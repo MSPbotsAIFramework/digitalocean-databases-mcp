@@ -10,6 +10,7 @@ import pytest
 from conftest import build_mcp, call, json_response
 
 EXPECTED_TOOLS = {
+    "do_get_database", "do_get_user", "do_get_connection_pool", "do_get_replica",
     "do_list_clusters", "do_get_cluster", "do_create_cluster", "do_resize_cluster",
     "do_destroy_cluster", "do_list_cluster_options",
     "do_list_databases", "do_add_database", "do_remove_database",
@@ -28,12 +29,13 @@ def no_op_handler():
 
 
 async def test_tools_list_snapshot(no_op_handler):
-    """18 tools, with the exact names the tech design promises (SOP SS2.1 cap)."""
+    """22 tools, with the exact names the tech design promises (SOP SS2.1 cap)."""
     mcp = build_mcp(no_op_handler)
     tools = await mcp.list_tools()
     names = {t.name for t in tools}
     assert names == EXPECTED_TOOLS
-    assert len(tools) == 18
+    assert len(tools) == 22
+    assert all(t.annotations.readOnlyHint is not None and t.meta["category"] for t in tools)
 
 
 async def test_destroy_cluster_schema_is_single_explicit_id_only(no_op_handler):
@@ -244,3 +246,22 @@ async def test_update_firewall_rules_is_full_replace_not_merge():
 
     assert _json.loads(calls[0].content) == {"rules": rules}
     assert result["rules"] == rules
+
+
+@pytest.mark.parametrize("name,collection,key", [
+    ("do_get_database", "dbs", "db"), ("do_get_user", "users", "user"),
+    ("do_get_connection_pool", "pools", "pool"), ("do_get_replica", "replicas", "replica"),
+])
+async def test_lookup(name, collection, key):
+    cluster = "00000000-1111-2222-3333-444444444444"
+    seen = []
+    def handler(request):
+        seen.append((request.method, request.url.path))
+        return json_response(200, {key: {"name": "example", "password": "omit", "role": {"secret": "omit"}}})
+    mcp = build_mcp(handler)
+    args = {"cluster_id": cluster, "resource_name": "example"}
+    assert await call(mcp, name, args) == {"name": "example"}
+    for invalid in ["..", "../other", "%2f", "a?b", "https://example.invalid", ""]:
+        result = await call(mcp, name, {**args, "resource_name": invalid})
+        assert result["error"]["code"] == "invalid_argument"
+    assert seen == [("GET", f"/v2/databases/{cluster}/{collection}/example")]

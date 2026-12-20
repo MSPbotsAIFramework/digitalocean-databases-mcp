@@ -33,7 +33,7 @@ def _trim_detail(cluster: dict[str, Any]) -> dict[str, Any]:
 
 
 def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(meta={"category": "clusters", "tags": ["digitalocean", "clusters"]}, annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True))
     async def do_list_clusters(tag_name: str | None = None, limit: int = 50, page: int = 1) -> str:
         """List database clusters visible to the current DigitalOcean token.
 
@@ -49,7 +49,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         return await run_tool(client_factory, call, "do_list_clusters",
                                {"tag_name": tag_name, "limit": limit, "page": page})
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(meta={"category": "clusters", "tags": ["digitalocean", "clusters"]}, annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True))
     async def do_get_cluster(cluster_id: str) -> str:
         """Get full detail for one database cluster: connections, maintenance window.
 
@@ -62,7 +62,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
 
         return await run_tool(client_factory, call, "do_get_cluster", {"cluster_id": cluster_id})
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False, idempotentHint=False))
+    @mcp.tool(meta={"category": "clusters", "tags": ["digitalocean", "clusters"]}, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False))
     async def do_create_cluster(name: str, engine: str, region: str, size: str,
                                  num_nodes: int = 1, version: str | None = None,
                                  tags: list[str] | None = None) -> str:
@@ -89,7 +89,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
                                {"name": name, "engine": engine, "region": region, "size": size,
                                 "num_nodes": num_nodes, "version": version, "tags": tags})
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False, idempotentHint=True))
+    @mcp.tool(meta={"category": "clusters", "tags": ["digitalocean", "clusters"]}, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True))
     async def do_resize_cluster(cluster_id: str, size: str, num_nodes: int) -> str:
         """Resize a cluster's node size and/or node count.
 
@@ -105,7 +105,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         return await run_tool(client_factory, call, "do_resize_cluster",
                                {"cluster_id": cluster_id, "size": size, "num_nodes": num_nodes})
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, idempotentHint=True))
+    @mcp.tool(meta={"category": "clusters", "tags": ["digitalocean", "clusters"]}, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True))
     async def do_destroy_cluster(cluster_id: str) -> str:
         """Permanently delete a database cluster and all its data. Cannot be undone.
 
@@ -119,7 +119,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
 
         return await run_tool(client_factory, call, "do_destroy_cluster", {"cluster_id": cluster_id})
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True))
+    @mcp.tool(meta={"category": "clusters", "tags": ["digitalocean", "clusters"]}, annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True))
     async def do_list_cluster_options() -> str:
         """List valid engines, regions, sizes, and versions for creating a cluster."""
 
