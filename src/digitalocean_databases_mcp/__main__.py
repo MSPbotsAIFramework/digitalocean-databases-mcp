@@ -9,8 +9,8 @@ from digitalocean_databases_mcp.config import settings
 from digitalocean_databases_mcp.server import CredentialMiddleware, create_mcp_server, health
 
 
-def build_app() -> ASGIApp:
-    mcp = create_mcp_server()
+def build_app(check_grant=None) -> ASGIApp:
+    mcp = create_mcp_server(check_grant)
     mcp_app = mcp.streamable_http_app()
 
     # The MCP app's own lifespan (its session manager) must be wired to the

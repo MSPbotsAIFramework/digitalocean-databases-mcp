@@ -104,7 +104,15 @@ def client_factory() -> DOClient | None:
     return DOClient(token, settings.do_api_base_url)
 
 
-def create_mcp_server() -> FastMCP:
+def generated_client_factory():
+    """Request-scoped client for the spec-generated tools; None outside a credentialed request."""
+    from digitalocean_databases_mcp.generated_client import GeneratedClient
+
+    token = current_credential()
+    return GeneratedClient(token, settings.do_api_base_url) if token else None
+
+
+def create_mcp_server(check_grant=None) -> FastMCP:
     mcp = FastMCP(
         name="digitalocean-databases-mcp",
         instructions=INSTRUCTIONS,
@@ -124,6 +132,10 @@ def create_mcp_server() -> FastMCP:
     users.register(mcp, client_factory)
     network.register(mcp, client_factory)
     ops.register(mcp, client_factory)
+    # Spec-generated tools: not registered at all unless a check_grant callable is supplied (default off).
+    from digitalocean_databases_mcp.tools import generated
+
+    generated.register(mcp, generated_client_factory, check_grant=check_grant)
 
     return mcp
 
