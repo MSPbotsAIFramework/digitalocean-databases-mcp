@@ -340,7 +340,7 @@ OPS = [{'name': 'do_databases_list_options',
  {'name': 'do_databases_install_update',
   'method': 'PUT',
   'path': '/v2/databases/{database_cluster_uuid}/install_update',
-  'cls': 'write',
+  'cls': 'high_risk',
   'summary': 'Start Database Maintenance. To start the installation of updates for a database cluster, send a PUT request to '
              '`/v2/databases/$DATABASE_ID/install_update`. A successful request will receive a 204 No Content status code with no body in '
              'response.',
