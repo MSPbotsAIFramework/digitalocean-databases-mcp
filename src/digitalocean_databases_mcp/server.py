@@ -132,7 +132,7 @@ def create_mcp_server(check_grant=None) -> FastMCP:
     users.register(mcp, client_factory)
     network.register(mcp, client_factory)
     ops.register(mcp, client_factory)
-    # Spec-generated tools: not registered at all unless a check_grant callable is supplied (default off).
+    # Spec-generated tools: only ordinary reads are registered (SERVED), shipped switched off behind tools/explicit.py; none unless check_grant is supplied.
     from digitalocean_databases_mcp.tools import generated
 
     generated.register(mcp, generated_client_factory, check_grant=check_grant)

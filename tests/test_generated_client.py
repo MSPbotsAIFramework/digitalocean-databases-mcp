@@ -106,5 +106,6 @@ def test_generated_tools_not_registered_without_grant_gate():
     names = _names(create_mcp_server())
     assert not any(o["name"] in names for o in OPS)
     names2 = _names(create_mcp_server(check_grant=lambda n: False))
-    assert all(o["name"] in names2 for o in OPS)
+    served = {o["name"] for o in OPS if o["cls"] == "read"}  # only ordinary reads are registered (SERVED)
+    assert served <= names2 and not ({o["name"] for o in OPS} - served) & names2
 

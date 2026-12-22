@@ -7,6 +7,7 @@ from starlette.types import ASGIApp
 
 from digitalocean_databases_mcp.config import settings
 from digitalocean_databases_mcp.server import CredentialMiddleware, create_mcp_server, health
+from digitalocean_databases_mcp.tools import explicit
 
 
 def build_app(check_grant=None) -> ASGIApp:
@@ -28,7 +29,7 @@ def build_app(check_grant=None) -> ASGIApp:
 
 
 def main() -> None:
-    uvicorn.run(build_app(), host=settings.mcp_http_host, port=settings.mcp_http_port)
+    uvicorn.run(build_app(check_grant=explicit.opened), host=settings.mcp_http_host, port=settings.mcp_http_port)
 
 
 if __name__ == "__main__":
