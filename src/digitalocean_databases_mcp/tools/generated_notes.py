@@ -71,4 +71,4 @@ ADDITIVE = ("do_databases_add_user", "do_databases_add", "do_databases_create_ka
 OVERWRITES = ()
 NOT_IDEMPOTENT = ("do_databases_reset_auth", "do_databases_install_update", "do_databases_update_cluster_size")
 WRITE_KWARGS = {}
-EMPTY_WRITE_UNKNOWN = False
+EMPTY_WRITE_UNKNOWN = True

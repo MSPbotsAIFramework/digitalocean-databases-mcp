@@ -180,3 +180,29 @@ async def test_old_other_4xx_not_retryable_and_408_unknown():
     _, h = _count(408, {"message": "slow"})
     d = await call(build_mcp(h), "do_resize_cluster", {"cluster_id": "c1", "size": "s", "num_nodes": 2})
     assert d["error"]["retryable"] is False and "may already have been carried out" in d["error"]["message"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", [o["name"] for o in OPS if o["method"] != "GET"])
+async def test_generated_write_empty_200_unknown_but_204_ok(name):
+    for status, unknown in ((200, True), (204, False)):
+        with respx.mock(assert_all_called=False) as mock:
+            route = mock.route().mock(return_value=httpx.Response(status))
+            out = _text(await _app().call_tool(name, _args(BY[name])))
+        assert route.call_count == 1
+        if unknown:
+            assert "may already have been carried out" in out and '"retryable": false' in out.replace('":false', '": false'), out
+        else:
+            assert "may already have been carried out" not in out, out
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool,args", [
+    ("do_destroy_cluster", {"cluster_id": "c1"}),
+    ("do_remove_user", {"cluster_id": "c1", "username": "u"}),
+    ("do_resize_cluster", {"cluster_id": "c1", "size": "s", "num_nodes": 2}),
+])
+async def test_old_write_empty_200_unknown(tool, args):
+    seen, h = _count(200)
+    d = await call(build_mcp(h), tool, args)
+    assert len(seen) == 1 and d["error"]["retryable"] is False and "may already have been carried out" in d["error"]["message"]
