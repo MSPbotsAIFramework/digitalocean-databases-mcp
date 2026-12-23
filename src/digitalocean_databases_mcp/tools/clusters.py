@@ -1,6 +1,7 @@
 """Cluster lifecycle: list, inspect, create, resize, destroy, list options."""
 
 from typing import Any
+from urllib.parse import quote
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -24,12 +25,7 @@ def _trim_summary(cluster: dict[str, Any]) -> dict[str, Any]:
 
 
 def _trim_detail(cluster: dict[str, Any]) -> dict[str, Any]:
-    detail = dict(cluster)
-    for key in ("connection", "private_connection", "standby_connection"):
-        if detail.get(key):
-            detail[key] = strip_passwords(detail[key])
-    detail.pop("password", None)
-    return detail
+    return strip_passwords(dict(cluster))
 
 
 def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
@@ -44,7 +40,10 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         async def call(client):
             items, has_more = await client.paginate("/v2/databases", "databases", tag_name=tag_name,
                                                       limit=limit, page=page)
-            return {"clusters": [_trim_summary(c) for c in items], "has_more": has_more}
+            out = {"clusters": [_trim_summary(c) for c in items], "has_more": has_more}
+            if has_more:
+                out["next"] = f"more clusters exist: call again with page={max(page, 1) + 1}"
+            return out
 
         return await run_tool(client_factory, call, "do_list_clusters",
                                {"tag_name": tag_name, "limit": limit, "page": page})
@@ -57,7 +56,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            body = await client.call("GET", f"/v2/databases/{cluster_id}")
+            body = await client.call("GET", f"/v2/databases/{quote(cluster_id, safe='')}")
             return _trim_detail((body or {}).get("database", {}))
 
         return await run_tool(client_factory, call, "do_get_cluster", {"cluster_id": cluster_id})
@@ -98,7 +97,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            await client.call("PUT", f"/v2/databases/{cluster_id}/resize",
+            await client.call("PUT", f"/v2/databases/{quote(cluster_id, safe='')}/resize",
                                json={"size": size, "num_nodes": num_nodes})
             return {"cluster_id": cluster_id, "resize_accepted": True}
 
@@ -114,7 +113,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            await client.call("DELETE", f"/v2/databases/{cluster_id}")
+            await client.call("DELETE", f"/v2/databases/{quote(cluster_id, safe='')}")
             return {"cluster_id": cluster_id, "deleted": True}
 
         return await run_tool(client_factory, call, "do_destroy_cluster", {"cluster_id": cluster_id})

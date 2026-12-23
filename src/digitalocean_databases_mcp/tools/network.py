@@ -1,9 +1,11 @@
 """Connection pools and the firewall trusted-sources list."""
 
+from urllib.parse import quote
+
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
-from digitalocean_databases_mcp.tools._common import ClientFactory, run_tool
+from digitalocean_databases_mcp.tools._common import ClientFactory, run_tool, strip_passwords
 
 
 def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
@@ -15,8 +17,8 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            body = await client.call("GET", f"/v2/databases/{cluster_id}/pools")
-            return {"pools": (body or {}).get("pools", [])}
+            body = await client.call("GET", f"/v2/databases/{quote(cluster_id, safe='')}/pools")
+            return {"pools": strip_passwords((body or {}).get("pools", []))}
 
         return await run_tool(client_factory, call, "do_list_connection_pools", {"cluster_id": cluster_id})
 
@@ -28,7 +30,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            body = await client.call("GET", f"/v2/databases/{cluster_id}/firewall")
+            body = await client.call("GET", f"/v2/databases/{quote(cluster_id, safe='')}/firewall")
             return {"rules": (body or {}).get("rules", [])}
 
         return await run_tool(client_factory, call, "do_list_firewall_rules", {"cluster_id": cluster_id})
@@ -45,7 +47,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            await client.call("PUT", f"/v2/databases/{cluster_id}/firewall", json={"rules": rules})
+            await client.call("PUT", f"/v2/databases/{quote(cluster_id, safe='')}/firewall", json={"rules": rules})
             return {"cluster_id": cluster_id, "rules": rules}
 
         return await run_tool(client_factory, call, "do_update_firewall_rules",

@@ -21,14 +21,24 @@ DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
 
 
-class DOApiError(Exception):
-    """Raised for any DigitalOcean API response >= 400, or a transport failure."""
+UNKNOWN_OUTCOME = ("Result unknown: the change may already have been carried out. Check the current state "
+                   "(read it back) before doing anything again; do not run it again blindly.")
+NOT_CARRIED_OUT = ("Not carried out: DigitalOcean is rate limiting (HTTP 429). Nothing was changed. "
+                   "Wait a moment, then it can be sent again.")
 
-    def __init__(self, status_code: int, message: str, retry_after: float | None = None):
+
+class DOApiError(Exception):
+    """Raised for any DigitalOcean API response >= 400, or a transport failure.
+
+    `unknown` marks a change whose outcome is not known (timeout, disconnect, 3xx, 5xx, unreadable answer).
+    """
+
+    def __init__(self, status_code: int, message: str, retry_after: float | None = None, unknown: bool = False):
         super().__init__(message)
         self.status_code = status_code
         self.message = message
         self.retry_after = retry_after
+        self.unknown = unknown
 
 
 def clamp_limit(limit: int) -> int:
@@ -72,6 +82,8 @@ class DOClient:
         not just on the final outcome (SOP SS6/SS14).
         """
         last_exc: Exception | None = None
+        change = method.upper() != "GET"
+        _check_path(path)
         for attempt in range(MAX_RETRIES + 1):
             start = time.perf_counter()
             try:
@@ -79,6 +91,8 @@ class DOClient:
             except httpx.TimeoutException as exc:
                 last_exc = exc
                 log_do_request(method, path, None, (time.perf_counter() - start) * 1000, error="timeout", request_id=self.request_id)
+                if change:  # a change is sent once; a timeout may still have been processed
+                    raise DOApiError(0, UNKNOWN_OUTCOME, unknown=True) from exc
                 if attempt == MAX_RETRIES:
                     raise DOApiError(0, f"Timed out calling DigitalOcean API: {exc}") from exc
                 await asyncio.sleep(BACKOFF_SECONDS * (2**attempt))
@@ -88,12 +102,16 @@ class DOClient:
                 log_do_request(
                     method, path, None, (time.perf_counter() - start) * 1000, error="transport_error", request_id=self.request_id
                 )
+                if change:
+                    raise DOApiError(0, UNKNOWN_OUTCOME, unknown=True) from exc
                 if attempt == MAX_RETRIES:
                     raise DOApiError(0, f"Network error calling DigitalOcean API: {exc}") from exc
                 await asyncio.sleep(BACKOFF_SECONDS * (2**attempt))
                 continue
 
             log_do_request(method, path, resp.status_code, (time.perf_counter() - start) * 1000, request_id=self.request_id)
+            if change:
+                return resp
             if resp.status_code == 429 or resp.status_code >= 500:
                 if attempt == MAX_RETRIES:
                     return resp
@@ -111,16 +129,26 @@ class DOClient:
         Raises DOApiError for any status >= 400 after retries are exhausted.
         """
         resp = await self._request(method, path, **kwargs)
+        change = method.upper() != "GET"
+        if change and (resp.status_code >= 500 or resp.status_code == 408 or 300 <= resp.status_code < 400):
+            raise DOApiError(resp.status_code, UNKNOWN_OUTCOME, unknown=True)
         if resp.status_code == 204:
             return None
         if resp.status_code >= 400:
             message = _extract_message(resp)
             if resp.status_code == 429:
-                raise DOApiError(429, message, retry_after=_parse_retry_after(resp.headers.get("retry-after")))
+                raise DOApiError(
+                    429, NOT_CARRIED_OUT if change else message, retry_after=_parse_retry_after(resp.headers.get("retry-after"))
+                )
             raise DOApiError(resp.status_code, message)
         if not resp.content:
             return None
-        return resp.json()
+        try:
+            return resp.json()
+        except ValueError as exc:
+            if change:  # accepted, but the answer says nothing about what happened
+                raise DOApiError(resp.status_code, UNKNOWN_OUTCOME, unknown=True) from exc
+            raise DOApiError(resp.status_code, "DigitalOcean API returned a non-JSON answer") from exc
 
     async def paginate(self, path: str, item_key: str, *, tag_name: str | None = None,
                         limit: int = DEFAULT_LIMIT, page: int = 1) -> tuple[list[dict[str, Any]], bool]:
@@ -134,6 +162,13 @@ class DOClient:
         links = (body or {}).get("links", {}) if body else {}
         has_more = bool(links.get("pages", {}).get("next"))
         return items[:capped], has_more
+
+
+def _check_path(path: str) -> None:
+    """Refuse a path that would climb out of the intended resource (an id such as `..` or one with `?`, `#`)."""
+    bare = path.split("?", 1)[0]
+    if "#" in path or "?" in path or "\\" in path or any(seg in (".", "..") or seg.lower() in ("%2e", "%2e%2e") for seg in bare.split("/")) or "%2f" in path.lower():
+        raise DOApiError(400, "Invalid value in the request path")
 
 
 def _parse_retry_after(value: str | None) -> float | None:

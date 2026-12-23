@@ -1,9 +1,11 @@
 """Backups, engine config, and read-only replicas."""
 
+from urllib.parse import quote
+
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
-from digitalocean_databases_mcp.tools._common import ClientFactory, run_tool
+from digitalocean_databases_mcp.tools._common import ClientFactory, run_tool, strip_passwords
 
 
 def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
@@ -15,7 +17,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            body = await client.call("GET", f"/v2/databases/{cluster_id}/backups")
+            body = await client.call("GET", f"/v2/databases/{quote(cluster_id, safe='')}/backups")
             return {"backups": (body or {}).get("backups", [])}
 
         return await run_tool(client_factory, call, "do_list_backups", {"cluster_id": cluster_id})
@@ -28,8 +30,8 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            body = await client.call("GET", f"/v2/databases/{cluster_id}/config")
-            return (body or {}).get("config", {})
+            body = await client.call("GET", f"/v2/databases/{quote(cluster_id, safe='')}/config")
+            return strip_passwords((body or {}).get("config", {}))
 
         return await run_tool(client_factory, call, "do_get_cluster_config", {"cluster_id": cluster_id})
 
@@ -41,8 +43,8 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            body = await client.call("GET", f"/v2/databases/{cluster_id}/replicas")
-            return {"replicas": (body or {}).get("replicas", [])}
+            body = await client.call("GET", f"/v2/databases/{quote(cluster_id, safe='')}/replicas")
+            return {"replicas": strip_passwords((body or {}).get("replicas", []))}
 
         return await run_tool(client_factory, call, "do_list_replicas", {"cluster_id": cluster_id})
 

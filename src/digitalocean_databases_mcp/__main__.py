@@ -7,10 +7,11 @@ from starlette.types import ASGIApp
 
 from digitalocean_databases_mcp.config import settings
 from digitalocean_databases_mcp.server import CredentialMiddleware, create_mcp_server, health
+from digitalocean_databases_mcp.tools import explicit
 
 
-def build_app() -> ASGIApp:
-    mcp = create_mcp_server()
+def build_app(check_grant=None) -> ASGIApp:
+    mcp = create_mcp_server(check_grant)
     mcp_app = mcp.streamable_http_app()
 
     # The MCP app's own lifespan (its session manager) must be wired to the
@@ -28,7 +29,7 @@ def build_app() -> ASGIApp:
 
 
 def main() -> None:
-    uvicorn.run(build_app(), host=settings.mcp_http_host, port=settings.mcp_http_port)
+    uvicorn.run(build_app(check_grant=explicit.opened), host=settings.mcp_http_host, port=settings.mcp_http_port)
 
 
 if __name__ == "__main__":
