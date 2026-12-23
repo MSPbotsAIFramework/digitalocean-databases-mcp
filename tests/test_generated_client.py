@@ -79,7 +79,9 @@ def test_write_redirect_and_non_json_are_unknown():
 
 
 def test_204_and_text_bodies():
-    assert _run(_client(lambda r: httpx.Response(204)).request("DELETE", "/v2/x")) is None
+    assert _run(_client(lambda r: httpx.Response(204)).request("DELETE", "/v2/x")) == {"ok": True}
+    assert _run(_client(lambda r: httpx.Response(204)).request("GET", "/v2/x")) is None
+    assert _run(_client(lambda r: httpx.Response(200)).request("DELETE", "/v2/x")) is None
     assert _run(_client(lambda r: httpx.Response(200, text="plain")).request("GET", "/v2/x")) == "plain"
 
 

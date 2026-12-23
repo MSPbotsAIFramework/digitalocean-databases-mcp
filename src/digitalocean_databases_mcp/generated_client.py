@@ -106,7 +106,9 @@ class GeneratedClient:
                 if method != "GET" and 300 <= status < 400:  # never followed: where it went and what happened is unknown
                     raise GeneratedApiError(status, "The vendor answered with a redirect.", refused=False)
                 if status < 400:
-                    if status == 204 or not response.content:
+                    if status == 204:
+                        return None if method == "GET" else {"ok": True}  # a real 204 confirms the change
+                    if not response.content:
                         return None
                     try:
                         return response.json()

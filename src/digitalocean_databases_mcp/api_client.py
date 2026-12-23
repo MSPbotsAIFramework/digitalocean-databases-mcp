@@ -142,6 +142,8 @@ class DOClient:
                 )
             raise DOApiError(resp.status_code, message)
         if not resp.content:
+            if change:  # an empty 200 does not say what was done
+                raise DOApiError(resp.status_code, UNKNOWN_OUTCOME, unknown=True)
             return None
         try:
             return resp.json()
