@@ -1,6 +1,7 @@
 """Shared helpers used by every tools/<resource>.py module."""
 
 import json
+import re
 import time
 from typing import Any, Awaitable, Callable
 
@@ -23,7 +24,7 @@ def dumps(obj: object) -> str:
     return json.dumps(
         {
             "truncated": True,
-            "note": f"Result exceeded {MAX_RESULT_CHARS} characters and was truncated.",
+            "note": f"Result exceeded {MAX_RESULT_CHARS} characters and was truncated; ask for a narrower lookup (a single resource, or a smaller limit and page).",
             "partial": text[: MAX_RESULT_CHARS - 200],
         },
         separators=(",", ":"),
@@ -59,23 +60,31 @@ async def run_tool(
             result = await fn(client)
     except DOApiError as exc:
         error_code = status_to_code(exc.status_code) if exc.status_code else "upstream_error"
+        if exc.unknown:
+            return envelope("upstream_error", exc.message, retryable=False)
+        if 400 <= exc.status_code < 500 and exc.status_code != 429:
+            return envelope(error_code, exc.message, retryable=False)
         return envelope(error_code, exc.message)
     finally:
         log_tool_call(tool_name, args, (time.perf_counter() - start) * 1000, error_code, request_id=request_id)
     return dumps(result)
 
 
-def strip_passwords(obj: Any) -> Any:
-    """Recursively drop any key named `password` (case-insensitive).
+_SECRET_KEYS = frozenset(("password", "access_key", "basic_auth_password"))
+_URL_PASSWORD = re.compile(r"(://[^/\s:@]*):[^/\s@]+@")
 
-    DigitalOcean connection objects can carry a stored database password when
-    the token has the database:view_credentials scope. Even though that is a
-    separate credential from the MCP gateway token, putting a raw DB password
-    into an agent's transcript is an avoidable exposure for a read-only tool
-    (DEV01 decision, see docs/tickets/PRD-21339.md).
+
+def strip_passwords(obj: Any) -> Any:
+    """Recursively drop password-like keys and mask the password inside connection URIs.
+
+    DigitalOcean connection objects can carry a stored database password (and a `uri` that embeds it) when
+    the token has the database:view_credentials scope. Putting it into an agent's transcript is an
+    avoidable exposure for these tools; the dedicated do_databases_get_user tool returns it on purpose.
     """
     if isinstance(obj, dict):
-        return {k: strip_passwords(v) for k, v in obj.items() if k.lower() != "password"}
+        return {k: strip_passwords(v) for k, v in obj.items() if str(k).lower() not in _SECRET_KEYS}
     if isinstance(obj, list):
         return [strip_passwords(v) for v in obj]
+    if isinstance(obj, str):
+        return _URL_PASSWORD.sub(r"\1:***@", obj)
     return obj

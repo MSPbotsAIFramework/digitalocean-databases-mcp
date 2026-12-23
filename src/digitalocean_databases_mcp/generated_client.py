@@ -1,8 +1,8 @@
 """HTTP adapter for the spec-generated DigitalOcean API v2 tools (tools/generated.py).
 
 Returns only the response body. One request-scoped instance per tool call, built from the caller's own
-token; nothing is cached across tenants. Retry policy: HTTP 429 is retried for every method (the request
-was not processed); 5xx and network errors are retried for GET only, never for writes. Non-JSON bodies
+token; nothing is cached across tenants. Retry policy: GET is retried on 429, 5xx and network errors; a change (POST/PUT/PATCH/DELETE) is sent once, never retried,
+redirects are not followed. Non-JSON bodies
 come back as text. Failures raise GeneratedApiError (carries the HTTP status for the shared error envelope).
 """
 import asyncio
@@ -21,9 +21,10 @@ _OTHER_HOSTS = []
 class GeneratedApiError(Exception):
     """Upstream HTTP failure for spec-generated tools; carries the status code for the error envelope."""
 
-    def __init__(self, status_code: int, message: str) -> None:
+    def __init__(self, status_code: int, message: str, refused: bool | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
+        self.refused = refused  # False: the outcome of a change is not known
 
 
 def _backoff(attempt: int) -> float:
@@ -102,14 +103,18 @@ class GeneratedClient:
                         continue
                     raise
                 status = response.status_code
+                if method != "GET" and 300 <= status < 400:  # never followed: where it went and what happened is unknown
+                    raise GeneratedApiError(status, "The vendor answered with a redirect.", refused=False)
                 if status < 400:
                     if status == 204 or not response.content:
                         return None
                     try:
                         return response.json()
                     except ValueError:
+                        if method != "GET":  # accepted, but the answer does not say what was done
+                            raise GeneratedApiError(status, "The vendor answered with a non-JSON body.", refused=False)
                         return response.text[:20000]
-                retry = status == 429 or (method == "GET" and status >= 500)
+                retry = (status == 429 and method == "GET") or (method == "GET" and status >= 500)
                 if retry and attempt <= MAX_RETRIES:
                     delay = _retry_after(response)
                     await asyncio.sleep(delay if delay is not None else _backoff(attempt))

@@ -1,5 +1,7 @@
 """Logical databases inside a cluster: list, add, remove."""
 
+from urllib.parse import quote
+
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
@@ -15,7 +17,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            body = await client.call("GET", f"/v2/databases/{cluster_id}/dbs")
+            body = await client.call("GET", f"/v2/databases/{quote(cluster_id, safe='')}/dbs")
             return {"databases": (body or {}).get("dbs", [])}
 
         return await run_tool(client_factory, call, "do_list_databases", {"cluster_id": cluster_id})
@@ -28,7 +30,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            body = await client.call("POST", f"/v2/databases/{cluster_id}/dbs", json={"name": db_name})
+            body = await client.call("POST", f"/v2/databases/{quote(cluster_id, safe='')}/dbs", json={"name": db_name})
             return (body or {}).get("db", {"name": db_name})
 
         return await run_tool(client_factory, call, "do_add_database",
@@ -43,7 +45,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            await client.call("DELETE", f"/v2/databases/{cluster_id}/dbs/{db_name}")
+            await client.call("DELETE", f"/v2/databases/{quote(cluster_id, safe='')}/dbs/{quote(db_name, safe='')}")
             return {"cluster_id": cluster_id, "db_name": db_name, "deleted": True}
 
         return await run_tool(client_factory, call, "do_remove_database",

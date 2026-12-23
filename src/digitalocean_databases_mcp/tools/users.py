@@ -1,6 +1,7 @@
 """Database users inside a cluster: list, add, remove."""
 
 from typing import Any
+from urllib.parse import quote
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -17,7 +18,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            body = await client.call("GET", f"/v2/databases/{cluster_id}/users")
+            body = await client.call("GET", f"/v2/databases/{quote(cluster_id, safe='')}/users")
             return {"users": strip_passwords((body or {}).get("users", []))}
 
         return await run_tool(client_factory, call, "do_list_users", {"cluster_id": cluster_id})
@@ -35,7 +36,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
             payload: dict[str, Any] = {"name": username}
             if mysql_auth_plugin:
                 payload["mysql_settings"] = {"auth_plugin": mysql_auth_plugin}
-            body = await client.call("POST", f"/v2/databases/{cluster_id}/users", json=payload)
+            body = await client.call("POST", f"/v2/databases/{quote(cluster_id, safe='')}/users", json=payload)
             return strip_passwords((body or {}).get("user", {"name": username}))
 
         return await run_tool(client_factory, call, "do_add_user",
@@ -51,7 +52,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """
 
         async def call(client):
-            await client.call("DELETE", f"/v2/databases/{cluster_id}/users/{username}")
+            await client.call("DELETE", f"/v2/databases/{quote(cluster_id, safe='')}/users/{quote(username, safe='')}")
             return {"cluster_id": cluster_id, "username": username, "deleted": True}
 
         return await run_tool(client_factory, call, "do_remove_user",

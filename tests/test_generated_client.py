@@ -61,7 +61,21 @@ def test_write_5xx_not_retried_but_429_is():
         n.append(1)
         return httpx.Response(429 if len(n) == 1 else 200, headers={"Retry-After": "1"} if len(n) == 1 else {}, json={"v": 1})
 
-    assert _run(_client(h429).request("PUT", "/v2/x", json_body={})) == {"v": 1} and len(n) == 2
+    with pytest.raises(GeneratedApiError) as e:
+        _run(_client(h429).request("PUT", "/v2/x", json_body={}))
+    assert e.value.status_code == 429 and len(n) == 1  # a change is sent once, even when rate limited
+    n.clear()
+    assert _run(_client(h429).request("GET", "/v2/x")) == {"v": 1} and len(n) == 2
+
+
+def test_write_redirect_and_non_json_are_unknown():
+    for method in ("POST", "PUT", "DELETE"):
+        with pytest.raises(GeneratedApiError) as e:
+            _run(_client(lambda r: httpx.Response(302, headers={"Location": "https://evil.example/x"})).request(method, "/v2/x"))
+        assert e.value.status_code == 302 and e.value.refused is False
+        with pytest.raises(GeneratedApiError) as e:
+            _run(_client(lambda r: httpx.Response(200, text="<html>ok</html>")).request(method, "/v2/x"))
+        assert e.value.refused is False
 
 
 def test_204_and_text_bodies():
@@ -106,6 +120,5 @@ def test_generated_tools_not_registered_without_grant_gate():
     names = _names(create_mcp_server())
     assert not any(o["name"] in names for o in OPS)
     names2 = _names(create_mcp_server(check_grant=lambda n: False))
-    served = {o["name"] for o in OPS if o["cls"] == "read"}  # only ordinary reads are registered (SERVED)
-    assert served <= names2 and not ({o["name"] for o in OPS} - served) & names2
+    assert {o["name"] for o in OPS} <= names2  # all four classes are registered behind the gate
 
